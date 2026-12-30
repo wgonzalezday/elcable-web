@@ -30,9 +30,10 @@ const datos = {
   description: d.bajada,
   datePublished: d.fecha.toISOString(),
   dateModified: (d.actualizada ?? d.fecha).toISOString(),
-  author: { '@type': d.autor === 'Redacción' ? 'Organization' : 'Person', name: d.autor === 'Redacción' ? SITIO.nombre : d.autor },
+  author: { '@type': d.autor === 'Redacción' || d.fuente?.oficial ? 'Organization' : 'Person', name: d.autor === 'Redacción' ? SITIO.nombre : d.autor },
   publisher: { '@type': 'NewsMediaOrganization', name: SITIO.nombre, url: Astro.site!.href },
   mainEntityOfPage: url,
+  ...(d.fuente && { isBasedOn: d.fuente.url, license: d.fuente.licenciaUrl }),
   ...(d.imagen && { image: [new URL(d.imagen, Astro.site).href] }),
 };
 const jsonld = JSON.stringify(datos).replaceAll('<', '\\u003c');
@@ -64,6 +65,14 @@ const texto = encodeURIComponent(`${d.titulo} ${url}`);
         <Imagen nota={nota} prioridad />
         {d.epigrafe && <figcaption>{d.epigrafe}</figcaption>}
       </figure>
+      {d.fuente && (
+        <p class="credito">
+          {d.fuente.oficial
+            ? <><a href={d.fuente.url}>Comunicado original</a> de {d.autor}, publicado en {d.fuente.nombre}. </>
+            : <><a href={d.fuente.url}>Nota original</a> de {d.autor}, publicada en {d.fuente.nombre}{d.fuente.traduccion && `, con traducción de ${d.fuente.traduccion}`}. </>}
+          Se reproduce con licencia <a href={d.fuente.licenciaUrl}>{d.fuente.licencia}</a>, sin las imágenes y con adaptaciones de formato.
+        </p>
+      )}
       <div class="texto"><Content /></div>
     </article>
     <aside>{ultimas.length > 0 && <Cables notas={ultimas} />}</aside>

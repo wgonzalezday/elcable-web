@@ -29,6 +29,21 @@ Si falta un dato obligatorio, la publicación falla y sigue en línea la versió
 
 Las secciones se editan en `src/sitio.ts`.
 
+## Bot de noticias
+
+`bot/buscar-notas.mjs` corre cuatro veces por día en GitHub Actions (7:17, 11:17, 15:17 y 19:17) y guarda borradores. También se puede lanzar a mano desde Actions > Buscar notas > Run workflow. Sólo funciona desde la rama principal.
+
+| Fuente | Licencia | Tope por corrida |
+| --- | --- | --- |
+| Argentina.gob.ar | CC BY 4.0 | 5 |
+| Global Voices en Español | CC BY 3.0 | 2 |
+
+No publica nada, no reescribe los textos y no copia fotos. Descarta las notas que Global Voices reproduce por acuerdo con otros medios. El filtro busca frases típicas y puede fallar: revisar igual.
+
+Para publicar un borrador: abrir la corrida en Actions, tocar el enlace de la nota, cambiar `borrador: true` por `borrador: false` y confirmar con "Commit changes". Los que no interesan se pueden dejar o borrar; el bot no los vuelve a traer.
+
+No quitar el bloque `fuente`: genera el crédito que exige la licencia. Si se modifica el texto, aclararlo en la nota.
+
 ## Antes del lanzamiento
 
 Borrar las notas de ejemplo: `rm src/content/notas/ejemplo-*.md`. Mientras quede alguna con `ejemplo: true`, el sitio muestra un aviso y pide a los buscadores que no lo indexen.

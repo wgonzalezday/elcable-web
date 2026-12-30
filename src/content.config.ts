@@ -16,6 +16,15 @@ const notas = defineCollection({
     imagen: z.string().regex(/^(\/|https:\/\/)/, 'Usar /fotos/archivo.jpg o una dirección https://').optional(),
     imagenAlt: z.string().optional(),
     epigrafe: z.string().optional(),
+    // Sólo en notas reproducidas de otro medio u organismo.
+    fuente: z.object({
+      nombre: z.string(),
+      url: z.url(),
+      licencia: z.string(),
+      licenciaUrl: z.url(),
+      traduccion: z.string().optional(),
+      oficial: z.boolean().default(false),
+    }).optional(),
     destacada: z.boolean().default(false),
     borrador: z.boolean().default(false),
     ejemplo: z.boolean().default(false),

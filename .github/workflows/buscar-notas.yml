@@ -1,0 +1,33 @@
+name: Buscar notas
+on:
+  schedule:
+    - cron: '17 10,14,18,22 * * *' # 7:17, 11:17, 15:17 y 19:17 de Buenos Aires
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: buscar-notas
+jobs:
+  buscar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - name: Buscar
+        id: buscar
+        run: node bot/buscar-notas.mjs
+      - name: Guardar borradores
+        if: ${{ !cancelled() && steps.buscar.outcome != 'skipped' }}
+        run: |
+          git add src/content/notas bot/vistas.json
+          git diff --cached --quiet && exit 0
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          # El prefijo evita que Cloudflare publique el sitio sólo por borradores.
+          git commit -m '[CF-Pages-Skip] Borradores del bot'
+          git pull --rebase
+          git push

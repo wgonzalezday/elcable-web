@@ -111,6 +111,8 @@ main { padding-block: 1.75rem 4rem; min-height: 60vh; }
 .nota figure { margin-bottom: 1.75rem; }
 .nota figure > :is(img, svg) { height: auto; aspect-ratio: 16 / 9; }
 .nota figcaption { margin-top: .5rem; color: var(--gris); font-size: .875rem; }
+.credito { max-width: 41rem; margin-bottom: 1.75rem; padding: .8rem 1rem; background: #eef1f5; font-size: .9375rem; }
+.credito a { color: var(--azul); }
 .nota .texto { max-width: 41rem; font: 400 1.1875rem/1.62 var(--serif); overflow-wrap: break-word; }
 .nota .texto > * + * { margin-top: 1.15em; }
 .nota .texto :is(h2, h3) { margin-top: 1.8em; font: 740 1.5rem/1.2 var(--sans); letter-spacing: -.015em; }
