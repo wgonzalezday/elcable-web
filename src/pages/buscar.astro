@@ -1,0 +1,46 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<Base titulo="Buscar" noindex>
+  <h1 class="titulo-pagina">Buscar</h1>
+  <form class="buscador" role="search" action="/buscar/">
+    <label for="q">Palabras del título, la bajada o el autor</label>
+    <div><input id="q" name="q" type="search" autocomplete="off" /><button>Buscar</button></div>
+  </form>
+  <p id="estado" role="status"></p>
+  <ol id="resultados" class="resultados"></ol>
+</Base>
+<script>
+  type Item = { t: string; b: string; a: string; s: string; f: string; u: string };
+  const campo = document.querySelector<HTMLInputElement>('#q')!;
+  const estado = document.querySelector('#estado')!;
+  const lista = document.querySelector('#resultados')!;
+  const plano = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  const consulta = new URLSearchParams(location.search).get('q')?.trim() ?? '';
+  campo.value = consulta;
+  if (consulta) buscar(); else campo.focus();
+
+  async function buscar() {
+    estado.textContent = 'Buscando…';
+    try {
+      const r = await fetch('/buscar.json');
+      if (!r.ok) throw new Error();
+      const notas: Item[] = await r.json();
+      const palabras = plano(consulta).split(/\s+/);
+      const hallados = notas.filter((n) => {
+        const texto = plano(`${n.t} ${n.b} ${n.a} ${n.s}`);
+        return palabras.every((p) => texto.includes(p));
+      });
+      estado.textContent = hallados.length
+        ? `${hallados.length} ${hallados.length === 1 ? 'nota' : 'notas'} para «${consulta}»${hallados.length > 50 ? '. Se muestran las 50 más recientes.' : ''}`
+        : `No hay notas para «${consulta}». Probá con menos palabras.`;
+      lista.replaceChildren(...hallados.slice(0, 50).map((n) => {
+        const li = document.createElement('li'), meta = document.createElement('p'), a = document.createElement('a'), b = document.createElement('p');
+        meta.className = 'volanta'; meta.textContent = `${n.s}, ${n.f}`;
+        a.href = n.u; a.textContent = n.t; b.textContent = n.b;
+        li.append(meta, a, b);
+        return li;
+      }));
+    } catch { estado.textContent = 'No se pudo cargar el buscador. Recargá la página para reintentar.'; }
+  }
+</script>

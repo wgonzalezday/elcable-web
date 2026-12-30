@@ -1,0 +1,37 @@
+---
+import Base from '../layouts/Base.astro';
+import Tarjeta from '../components/Tarjeta.astro';
+import Cables from '../components/Cables.astro';
+import { publicadas } from '../lib/notas';
+import { CLAVES, SECCIONES } from '../sitio';
+
+const notas = await publicadas();
+const principal = notas.find((n) => n.data.destacada) ?? notas[0];
+const resto = notas.filter((n) => n !== principal);
+const segundas = resto.slice(0, 3);
+const usadas = new Set([principal, ...segundas]);
+const bloques = CLAVES
+  .map((clave) => ({ clave, notas: notas.filter((n) => n.data.seccion === clave && !usadas.has(n)).slice(0, 4) }))
+  .filter((b) => b.notas.length);
+---
+<Base>
+  <h1 class="oculto">El Cable, portal de noticias</h1>
+  {principal ? (
+    <>
+      <div class="apertura">
+        <Tarjeta nota={principal} variante="principal" nivel="h2" />
+        <Cables notas={notas.slice(0, 7)} />
+      </div>
+      {segundas.length > 0 && <div class="terna">{segundas.map((n) => <Tarjeta nota={n} nivel="h2" />)}</div>}
+      <div class="bloques">
+        {bloques.map((b) => (
+          <section class="bloque">
+            <h2><a href={`/${b.clave}/`}>{SECCIONES[b.clave]}</a></h2>
+            <Tarjeta nota={b.notas[0]} />
+            {b.notas.slice(1).map((n) => <Tarjeta nota={n} variante="texto" />)}
+          </section>
+        ))}
+      </div>
+    </>
+  ) : <p class="vacio">Todavía no hay notas publicadas.</p>}
+</Base>

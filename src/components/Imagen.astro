@@ -1,0 +1,29 @@
+---
+// Foto de la nota. Si no tiene, dibuja un tendido de cables propio de cada nota.
+import type { Nota } from '../lib/notas';
+interface Props { nota: Nota; prioridad?: boolean; decorativa?: boolean }
+const { nota, prioridad = false, decorativa = false } = Astro.props;
+const { imagen, imagenAlt, seccion } = nota.data;
+
+let h = 2166136261;
+for (const c of nota.id) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
+const azar = () => { h = (Math.imul(h, 1664525) + 1013904223) >>> 0; return h / 4294967296; };
+
+// Un mazo de cables paralelos que baja en diagonal; uno solo lleva corriente.
+const n = 7, paso = 34;
+const x1 = 200 + azar() * 260, salto = 150 + azar() * 170;
+const sube = azar() > 0.5;
+const y0 = sube ? 450 - 40 - (n - 1) * paso : 40;
+const vivo = Math.floor(azar() * n);
+const cables = Array.from({ length: n }, (_, i) => {
+  const y = y0 + i * paso, d = (sube ? -1 : 1) * salto;
+  const x = x1 + (sube ? i : n - 1 - i) * 14;
+  return `M-20 ${y}H${x}L${x + salto} ${y + d}H820`;
+});
+---
+{imagen
+  ? <img src={imagen} alt={decorativa ? '' : imagenAlt} loading={prioridad ? 'eager' : 'lazy'} fetchpriority={prioridad ? 'high' : 'auto'} decoding="async" width="800" height="450" />
+  : <svg class:list={['tendido', seccion]} viewBox="0 0 800 450" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <rect width="800" height="450" />
+      {cables.map((d, i) => <path d={d} class:list={{ vivo: i === vivo }} />)}
+    </svg>}

@@ -1,0 +1,36 @@
+---
+import type { GetStaticPaths } from 'astro';
+import Base from '../../layouts/Base.astro';
+import Tarjeta from '../../components/Tarjeta.astro';
+import { publicadas } from '../../lib/notas';
+import { CLAVES, NOTAS_POR_PAGINA, SECCIONES } from '../../sitio';
+
+export const getStaticPaths = (async ({ paginate }) => {
+  const notas = await publicadas();
+  return CLAVES.flatMap((seccion) =>
+    paginate(notas.filter((n) => n.data.seccion === seccion), {
+      params: { seccion }, props: { seccion }, pageSize: NOTAS_POR_PAGINA,
+    }).map((r) => ({ ...r, params: { seccion, page: r.params.page && `pagina-${r.params.page}` } })));
+}) satisfies GetStaticPaths;
+
+const { page, seccion } = Astro.props;
+const nombre = SECCIONES[seccion];
+const ruta = (n: number) => (n === 1 ? `/${seccion}/` : `/${seccion}/pagina-${n}/`);
+const [primera, ...resto] = page.data;
+---
+<Base titulo={page.currentPage > 1 ? `${nombre}, página ${page.currentPage}` : nombre} descripcion={`Noticias de ${nombre} en El Cable.`} seccion={seccion}>
+  <h1 class="titulo-pagina">{nombre}</h1>
+  {primera ? (
+    <div class="listado">
+      <Tarjeta nota={primera} variante="principal" nivel="h2" />
+      {resto.map((n) => <Tarjeta nota={n} variante="fila" nivel="h2" />)}
+    </div>
+  ) : <p class="vacio">Todavía no hay notas en esta sección.</p>}
+  {page.lastPage > 1 && (
+    <nav class="paginas" aria-label="Páginas">
+      {page.currentPage > 1 && <a href={ruta(page.currentPage - 1)}>Más nuevas</a>}
+      <span>Página {page.currentPage} de {page.lastPage}</span>
+      {page.currentPage < page.lastPage && <a href={ruta(page.currentPage + 1)}>Más antiguas</a>}
+    </nav>
+  )}
+</Base>

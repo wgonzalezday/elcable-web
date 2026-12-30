@@ -1,0 +1,17 @@
+---
+// Columna de últimas noticias, con hora, como un servicio de cables.
+import { diaCorto, enlace, hora, type Nota } from '../lib/notas';
+interface Props { notas: Nota[]; titulo?: string }
+const { notas, titulo = 'Últimos cables' } = Astro.props;
+---
+<section class="cables">
+  <h2>{titulo}</h2>
+  <ol>
+    {notas.map((n) => (
+      <li>
+        <time datetime={n.data.fecha.toISOString()}><b>{hora(n.data.fecha)}</b> {diaCorto(n.data.fecha)}</time>
+        <a href={enlace(n)}>{n.data.titulo}</a>
+      </li>
+    ))}
+  </ol>
+</section>

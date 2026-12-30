@@ -1,0 +1,11 @@
+---
+import Base from '../layouts/Base.astro';
+import Cables from '../components/Cables.astro';
+import { publicadas } from '../lib/notas';
+const notas = (await publicadas()).slice(0, 6);
+---
+<Base titulo="Página no encontrada" noindex>
+  <h1 class="titulo-pagina">Esta página no existe</h1>
+  <p class="vacio">Puede que la dirección haya cambiado. Podés <a href="/buscar/">buscar la nota</a> o volver a la <a href="/">portada</a>.</p>
+  {notas.length > 0 && <Cables notas={notas} />}
+</Base>

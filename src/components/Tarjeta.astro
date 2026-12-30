@@ -1,0 +1,16 @@
+---
+import { enlace, type Nota } from '../lib/notas';
+import { SECCIONES } from '../sitio';
+import Imagen from './Imagen.astro';
+interface Props { nota: Nota; variante?: 'principal' | 'media' | 'texto' | 'fila'; nivel?: 'h2' | 'h3'; bajada?: boolean }
+const { nota, variante = 'media', nivel: Titulo = 'h3', bajada = variante !== 'texto' } = Astro.props;
+const d = nota.data;
+---
+<article class:list={['tarjeta', variante]}>
+  {variante !== 'texto' && <div class="foto"><Imagen nota={nota} prioridad={variante === 'principal'} decorativa /></div>}
+  <div class="cuerpo">
+    <p class="volanta">{d.volanta ?? SECCIONES[d.seccion]}</p>
+    <Titulo><a href={enlace(nota)}>{d.titulo}</a></Titulo>
+    {bajada && <p class="bajada">{d.bajada}</p>}
+  </div>
+</article>

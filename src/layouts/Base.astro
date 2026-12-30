@@ -1,0 +1,81 @@
+---
+import '@fontsource-variable/archivo/wdth.css';
+import '@fontsource-variable/source-serif-4/wght.css';
+import '@fontsource-variable/source-serif-4/wght-italic.css';
+import '../styles/global.css';
+import { SECCIONES, SITIO, type Seccion } from '../sitio';
+import { publicadas } from '../lib/notas';
+
+interface Props { titulo?: string; descripcion?: string; seccion?: Seccion; imagen?: string; tipo?: string; noindex?: boolean }
+const { titulo, descripcion = SITIO.descripcion, seccion, imagen, tipo = 'website', noindex = false } = Astro.props;
+const completo = titulo ? `${titulo} | ${SITIO.nombre}` : `${SITIO.nombre} | Noticias`;
+const canonica = new URL(Astro.url.pathname, Astro.site).href;
+// Mientras quede alguna nota de ejemplo, el sitio pide no ser indexado.
+const deMuestra = (await publicadas()).some((n) => n.data.ejemplo);
+---
+<!doctype html>
+<html lang="es-AR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{completo}</title>
+    <meta name="description" content={descripcion} />
+    {(noindex || deMuestra) && <meta name="robots" content="noindex" />}
+    <link rel="canonical" href={canonica} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="alternate" type="application/rss+xml" title={SITIO.nombre} href="/rss.xml" />
+    <link rel="sitemap" href="/sitemap-index.xml" />
+    <meta name="theme-color" content="#ffd21f" />
+    <meta property="og:site_name" content={SITIO.nombre} />
+    <meta property="og:locale" content="es_AR" />
+    <meta property="og:type" content={tipo} />
+    <meta property="og:title" content={titulo ?? SITIO.nombre} />
+    <meta property="og:description" content={descripcion} />
+    <meta property="og:url" content={canonica} />
+    {imagen && <meta property="og:image" content={new URL(imagen, Astro.site).href} />}
+    <meta name="twitter:card" content={imagen ? 'summary_large_image' : 'summary'} />
+    <slot name="head" />
+  </head>
+  <body>
+    <a class="saltar" href="#contenido">Ir al contenido</a>
+    {deMuestra && <p class="muestra">Versión de muestra: las notas son textos de ejemplo, no noticias.</p>}
+    <header class="cabezal">
+      <div class="ancho">
+        <a class="marca" href="/">{SITIO.nombre}</a>
+        <span class="hilo" aria-hidden="true"></span>
+        <time id="hoy"></time>
+      </div>
+    </header>
+    <nav class="secciones" aria-label="Secciones">
+      <div class="ancho">
+        <ul>
+          {Object.entries(SECCIONES).map(([clave, nombre]) => (
+            <li><a href={`/${clave}/`} aria-current={clave === seccion ? 'true' : undefined}>{nombre}</a></li>
+          ))}
+        </ul>
+        <a class="lupa" href="/buscar/">
+          <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M13.5 13.5 18 18M15 8.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0Z" fill="none" stroke="currentColor" stroke-width="2" /></svg>
+          <span>Buscar</span>
+        </a>
+      </div>
+    </nav>
+    <main id="contenido" class="ancho"><slot /></main>
+    <footer class="pie">
+      <div class="ancho">
+        <a class="marca" href="/">{SITIO.nombre}</a>
+        <ul>
+          {Object.entries(SECCIONES).map(([clave, nombre]) => <li><a href={`/${clave}/`}>{nombre}</a></li>)}
+        </ul>
+        <ul>
+          <li><a href="/buscar/">Buscar</a></li>
+          <li><a href="/rss.xml">RSS</a></li>
+        </ul>
+      </div>
+    </footer>
+    <script>
+      const hoy = document.querySelector<HTMLTimeElement>('#hoy')!;
+      const texto = new Date().toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/Argentina/Buenos_Aires' });
+      hoy.textContent = texto[0].toUpperCase() + texto.slice(1);
+    </script>
+  </body>
+</html>

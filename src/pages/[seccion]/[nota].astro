@@ -1,0 +1,85 @@
+---
+import { render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import Imagen from '../../components/Imagen.astro';
+import Cables from '../../components/Cables.astro';
+import Tarjeta from '../../components/Tarjeta.astro';
+import { enlace, fechaLarga, publicadas } from '../../lib/notas';
+import { SECCIONES, SITIO } from '../../sitio';
+
+export async function getStaticPaths() {
+  const notas = await publicadas();
+  return notas.map((nota) => {
+    const otras = notas.filter((n) => n.id !== nota.id);
+    const relacionadas = otras.filter((n) => n.data.seccion === nota.data.seccion).slice(0, 3);
+    return {
+      params: { seccion: nota.data.seccion, nota: nota.id },
+      props: { nota, relacionadas, ultimas: otras.filter((n) => !relacionadas.includes(n)).slice(0, 6) },
+    };
+  });
+}
+
+const { nota, relacionadas, ultimas } = Astro.props;
+const d = nota.data;
+const { Content } = await render(nota);
+const url = new URL(enlace(nota), Astro.site).href;
+const datos = {
+  '@context': 'https://schema.org',
+  '@type': 'NewsArticle',
+  headline: d.titulo,
+  description: d.bajada,
+  datePublished: d.fecha.toISOString(),
+  dateModified: (d.actualizada ?? d.fecha).toISOString(),
+  author: { '@type': d.autor === 'Redacción' ? 'Organization' : 'Person', name: d.autor === 'Redacción' ? SITIO.nombre : d.autor },
+  publisher: { '@type': 'NewsMediaOrganization', name: SITIO.nombre, url: Astro.site!.href },
+  mainEntityOfPage: url,
+  ...(d.imagen && { image: [new URL(d.imagen, Astro.site).href] }),
+};
+const jsonld = JSON.stringify(datos).replaceAll('<', '\\u003c');
+const texto = encodeURIComponent(`${d.titulo} ${url}`);
+---
+<Base titulo={d.titulo} descripcion={d.bajada} seccion={d.seccion} imagen={d.imagen} tipo="article">
+  <Fragment slot="head">
+    <meta property="article:published_time" content={d.fecha.toISOString()} />
+    <meta property="article:section" content={SECCIONES[d.seccion]} />
+    {!d.ejemplo && <script is:inline type="application/ld+json" set:html={jsonld} />}
+  </Fragment>
+  <div class="pagina-nota">
+    <article class="nota">
+      <header>
+        <p class="volanta"><a href={`/${d.seccion}/`}>{SECCIONES[d.seccion]}</a>{d.volanta && <span>{d.volanta}</span>}</p>
+        <h1>{d.titulo}</h1>
+        <p class="bajada">{d.bajada}</p>
+        <div class="firma">
+          <p><b>{d.autor}</b> <time datetime={d.fecha.toISOString()}>{fechaLarga(d.fecha)}</time>
+            {d.actualizada && <span>Actualizada: <time datetime={d.actualizada.toISOString()}>{fechaLarga(d.actualizada)}</time></span>}</p>
+          <p class="compartir">
+            <a href={`https://wa.me/?text=${texto}`} target="_blank" rel="noopener">WhatsApp</a>
+            <a href={`https://x.com/intent/post?text=${texto}`} target="_blank" rel="noopener">X</a>
+            <button type="button" data-copiar={url}>Copiar enlace</button>
+          </p>
+        </div>
+      </header>
+      <figure>
+        <Imagen nota={nota} prioridad />
+        {d.epigrafe && <figcaption>{d.epigrafe}</figcaption>}
+      </figure>
+      <div class="texto"><Content /></div>
+    </article>
+    <aside>{ultimas.length > 0 && <Cables notas={ultimas} />}</aside>
+  </div>
+  {relacionadas.length > 0 && (
+    <section class="relacionadas">
+      <h2>Más de {SECCIONES[d.seccion]}</h2>
+      <div class="terna">{relacionadas.map((n) => <Tarjeta nota={n} bajada={false} />)}</div>
+    </section>
+  )}
+</Base>
+<script>
+  document.querySelector<HTMLButtonElement>('[data-copiar]')?.addEventListener('click', async (e) => {
+    const b = e.currentTarget as HTMLButtonElement;
+    try { await navigator.clipboard.writeText(b.dataset.copiar!); b.textContent = 'Enlace copiado'; }
+    catch { b.textContent = 'No se pudo copiar'; }
+    setTimeout(() => (b.textContent = 'Copiar enlace'), 2000);
+  });
+</script>
