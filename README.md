@@ -36,9 +36,12 @@ Las secciones se editan en `src/sitio.ts`.
 | Fuente | Licencia | Tope por corrida |
 | --- | --- | --- |
 | Argentina.gob.ar | CC BY 4.0 | 5 |
-| Global Voices en Español | CC BY 3.0 | 2 |
+| Agência Brasil | [Reproducción gratuita citando la fuente](https://agenciabrasil.ebc.com.br/es/acerca) | 2 |
+| Noticias ONU | [Uso autorizado con mención y enlace](https://news.un.org/es/content/navigate-news) | 3 |
+| SINC | [CC BY 4.0](https://www.agenciasinc.es/Sobre-SINC/Licencia-CC), sin que sus notas sean la mayoría del portal | 1 |
+| Global Voices en Español | CC BY 3.0 | 1 |
 
-No publica nada, no reescribe los textos y no copia fotos. Descarta las notas que Global Voices reproduce por acuerdo con otros medios. El filtro busca frases típicas y puede fallar: revisar igual.
+No publica nada, no reescribe los textos y no copia fotos. Descarta notas de más de cuatro días y las de terceros: exige la firma de Agência Brasil y de SINC, y en Global Voices busca frases típicas de acuerdos con otros medios. Los filtros pueden fallar: revisar igual, sobre todo epígrafes de fotos que hayan quedado sueltos.
 
 Para publicar un borrador: abrir la corrida en Actions, tocar el enlace de la nota, cambiar `borrador: true` por `borrador: false` y confirmar con "Commit changes". Los que no interesan se pueden dejar o borrar; el bot no los vuelve a traer.
 

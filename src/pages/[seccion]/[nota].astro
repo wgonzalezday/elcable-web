@@ -30,7 +30,7 @@ const datos = {
   description: d.bajada,
   datePublished: d.fecha.toISOString(),
   dateModified: (d.actualizada ?? d.fecha).toISOString(),
-  author: { '@type': d.autor === 'Redacción' || d.fuente?.oficial ? 'Organization' : 'Person', name: d.autor === 'Redacción' ? SITIO.nombre : d.autor },
+  author: { '@type': d.autor === 'Redacción' || d.fuente?.oficial || d.autor === d.fuente?.nombre ? 'Organization' : 'Person', name: d.autor === 'Redacción' ? SITIO.nombre : d.autor },
   publisher: { '@type': 'NewsMediaOrganization', name: SITIO.nombre, url: Astro.site!.href },
   mainEntityOfPage: url,
   ...(d.fuente && { isBasedOn: d.fuente.url, license: d.fuente.licenciaUrl }),
@@ -69,8 +69,11 @@ const texto = encodeURIComponent(`${d.titulo} ${url}`);
         <p class="credito">
           {d.fuente.oficial
             ? <><a href={d.fuente.url}>Comunicado original</a> de {d.autor}, publicado en {d.fuente.nombre}. </>
-            : <><a href={d.fuente.url}>Nota original</a> de {d.autor}, publicada en {d.fuente.nombre}{d.fuente.traduccion && `, con traducción de ${d.fuente.traduccion}`}. </>}
-          Se reproduce con licencia <a href={d.fuente.licenciaUrl}>{d.fuente.licencia}</a>, sin las imágenes y con adaptaciones de formato.
+            : <><a href={d.fuente.url}>Nota original</a>{d.autor !== d.fuente.nombre && ` de ${d.autor}`}, publicada en {d.fuente.nombre}{d.fuente.traduccion && `, con traducción de ${d.fuente.traduccion}`}. </>}
+          {d.fuente.licencia.startsWith('CC')
+            ? <>Se reproduce con licencia <a href={d.fuente.licenciaUrl}>{d.fuente.licencia}</a>, </>
+            : <>Se reproduce según las <a href={d.fuente.licenciaUrl}>condiciones de uso de la fuente</a>, </>}
+          sin las imágenes y con adaptaciones de formato.
         </p>
       )}
       <div class="texto"><Content /></div>

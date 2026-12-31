@@ -37,6 +37,9 @@ td.escape = (t) => escaparBase(t).replaceAll('&', '&amp;').replaceAll('<', '&lt;
 
 function aMarkdown(html, base) {
   const $ = cheerio.load(html, null, false);
+  // Epígrafes sueltos: un bloque sin hijos cuyo texto repite el alt de una foto.
+  const alts = new Set($('img').map((_, i) => limpiar($(i).attr('alt'))).get().filter(Boolean));
+  $('p, div, span, em, small').filter((_, e) => alts.has(limpiar($(e).text())) && !$(e).find('img').length).remove();
   $('script, style, noscript, iframe, object, embed, form, svg, img, picture, video, audio, figure, .wp-caption, .originally-published, .tagline').remove();
   $('a').each((_, a) => {
     let url;
@@ -58,14 +61,76 @@ const SECCIONES_AR = [
   [/^\/(salud|capital-humano|educacion|anmat|jefatura\/turismo)/, 'sociedad'],
 ];
 
+/** Lee un canal RSS y descarta lo que tenga más de cuatro días. */
+async function leerRss(url) {
+  const $ = cheerio.load(await bajar(url), { xml: true });
+  const items = $('item').map((_, x) => {
+    const t = (campo) => $(x).children(campo).text().trim();
+    return { url: t('guid[isPermaLink="true"]') || t('link'), titulo: t('title'), bajada: t('description'), fecha: t('pubDate'), autor: t('author'), html: t('content\\:encoded') };
+  }).get();
+  if (!items.length) throw new Error('el canal RSS vino vacío: puede haber cambiado');
+  return items.filter((x) => !(Date.now() - new Date(x.fecha) > 4 * 864e5));
+}
+
 const FUENTES = [
+  {
+    // "Todo el contenido producido por Agência Brasil puede ser reproducido
+    // gratuitamente siempre que se cite la fuente." No cubre lo de otras agencias.
+    nombre: 'Agência Brasil',
+    porCorrida: 2,
+    licencia: ['Reproducción gratuita citando la fuente', 'https://agenciabrasil.ebc.com.br/es/acerca'],
+    listar: () => leerRss('https://agenciabrasil.ebc.com.br/es/rss/ultimasnoticias/feed.xml'),
+    async leer(item) {
+      const $ = cheerio.load(await bajar(item.url));
+      const firma = limpiar($('.autor-noticia').first().text());
+      if (!/Agência Brasil/i.test(firma)) throw new Descartada(`firma ajena a Agência Brasil (${firma || 'sin firma'})`);
+      const cuerpo = $('.conteudo-noticia').first();
+      cuerpo.find('.noticias-relacionadas, .footer-noticia').remove();
+      cuerpo.find('h3').filter((_, h) => /^not[ií]cias relacionadas/i.test($(h).text().trim())).each((_, h) => { $(h).next('ul').remove(); $(h).remove(); });
+      return {
+        titulo: item.titulo, bajada: $('.linha-fina-noticia').first().text(), fecha: item.fecha, seccion: 'mundo', volanta: 'Agência Brasil',
+        autor: limpiar(firma.split(/\s[–-]\s/)[0]), html: cuerpo.html() ?? '',
+      };
+    },
+  },
+  {
+    // "Nos encantará que uses, promociones o readaptes nuestro contenido", con
+    // mención de Noticias ONU y enlace. No cubre fotos, gráficos, audio ni video.
+    nombre: 'Noticias ONU',
+    porCorrida: 3,
+    licencia: ['Uso autorizado con mención y enlace', 'https://news.un.org/es/content/navigate-news'],
+    listar: () => leerRss('https://news.un.org/feed/subscribe/es/news/all/rss.xml'),
+    async leer(item) {
+      const $ = cheerio.load(await bajar(item.url));
+      return {
+        ...item, seccion: 'mundo', volanta: 'Noticias ONU', autor: 'Noticias ONU',
+        html: $('.field--name-field-text-column').map((_, x) => $(x).html()).get().join('\n'),
+      };
+    },
+  },
+  {
+    // CC BY 4.0 sólo para lo firmado por SINC, y nunca como contenido mayoritario
+    // de otra publicación: por eso el tope es de una nota por corrida.
+    nombre: 'SINC',
+    porCorrida: 1,
+    licencia: ['CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/deed.es'],
+    listar: () => leerRss('https://www.agenciasinc.es/feed/Noticias'),
+    async leer(item) {
+      const $ = cheerio.load(await bajar(item.url));
+      const pie = limpiar($('.bm-article_fuente_block').text());
+      if (!/Fuente:?\s*SINC\b/i.test(pie) || !/Creative Commons/i.test(pie)) throw new Descartada(`no figura como contenido propio de SINC (${pie.slice(0, 80) || 'sin dato'})`);
+      return { ...item, seccion: 'sociedad', volanta: 'Ciencia', autor: item.autor || 'SINC' };
+    },
+  },
   {
     nombre: 'Argentina.gob.ar',
     porCorrida: 5,
     licencia: ['CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/deed.es'],
     async listar() {
       const $ = cheerio.load(await bajar('https://www.argentina.gob.ar/noticias'));
-      return $('a.panel[href^="/noticias/"]').map((_, a) => ({ url: new URL($(a).attr('href'), 'https://www.argentina.gob.ar').href })).get();
+      const items = $('a.panel[href^="/noticias/"]').map((_, a) => ({ url: new URL($(a).attr('href'), 'https://www.argentina.gob.ar').href })).get();
+      if (!items.length) throw new Error('el listado vino vacío: puede haber cambiado la página');
+      return items;
     },
     async leer({ url }) {
       const $ = cheerio.load(await bajar(url));
@@ -78,24 +143,16 @@ const FUENTES = [
         seccion: SECCIONES_AR.find(([re]) => migas.some((m) => re.test(m.href)))?.[1] ?? 'politica',
         autor: migas[0]?.nombre || 'Argentina.gob.ar',
         oficial: true,
+        volanta: 'Comunicado oficial',
         html: cuerpo,
       };
     },
   },
   {
     nombre: 'Global Voices en Español',
-    porCorrida: 2,
+    porCorrida: 1,
     licencia: ['CC BY 3.0', 'https://creativecommons.org/licenses/by/3.0/deed.es'],
-    async listar() {
-      const $ = cheerio.load(await bajar('https://es.globalvoices.org/feed/'), { xml: true });
-      return $('item').map((_, x) => ({
-        url: $(x).children('link').text().trim(),
-        titulo: $(x).children('title').text(),
-        bajada: $(x).children('description').text(),
-        fecha: $(x).children('pubDate').text(),
-        html: $(x).children('content\\:encoded').text(),
-      })).get();
-    },
+    listar: () => leerRss('https://es.globalvoices.org/feed/'),
     async leer(item) {
       // El feed sólo nombra a quien tradujo; la autoría completa está en la página.
       const $ = cheerio.load(await bajar(item.url));
@@ -127,7 +184,9 @@ function guardar(fuente, url, n) {
   const titulo = limpiar(n.titulo);
   if (!titulo || Number.isNaN(+fecha)) throw new Error('falta título o fecha: puede haber cambiado la página');
 
-  const slug = new URL(url).pathname.split('/').filter(Boolean).at(-1).toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 100);
+  const final = new URL(url).pathname.split('/').filter(Boolean).at(-1) ?? '';
+  const slug = (/^\d*$/.test(final) ? titulo : final).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-').slice(0, 100).replace(/^-|-$/g, '');
   if (!slug) throw new Descartada('dirección sin nombre utilizable');
   let id = slug;
   for (let k = 2; existsSync(new URL(`${id}.md`, NOTAS)); k++) id = `${slug}-${k}`;
@@ -137,7 +196,7 @@ function guardar(fuente, url, n) {
     '---',
     'borrador: true  # cambiar a false para publicar',
     `titulo: ${y(titulo)}`,
-    ...(n.oficial ? ['volanta: "Comunicado oficial"'] : []),
+    ...(n.volanta ? [`volanta: ${y(n.volanta)}`] : []),
     `bajada: ${y(limpiar(cheerio.load(n.bajada ?? '').text()) || recortar(texto, 220))}`,
     `seccion: ${n.seccion}`,
     `fecha: ${fecha.toISOString()}`,
@@ -158,7 +217,6 @@ async function recorrer(fuente) {
   const nuevas = [], avisos = [];
   try {
     const items = await fuente.listar();
-    if (!items.length) throw new Error('el listado vino vacío: puede haber cambiado la página');
     for (const item of items.filter((x) => !yaVistas.has(x.url))) {
       if (nuevas.length >= Math.min(fuente.porCorrida, tope)) break;
       await esperar(PAUSA);
